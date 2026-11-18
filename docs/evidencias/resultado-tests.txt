@@ -1,0 +1,28 @@
+test_codigos_de_error (tests.test_api.ApiTest.test_codigos_de_error) ... ok
+test_flujo_completo_con_notificador_caido_y_recuperado (tests.test_api.ApiTest.test_flujo_completo_con_notificador_caido_y_recuperado) ... ok
+test_cierre_requiere_evidencia_de_todos_los_confirmados (tests.test_cierre.CierreTest.test_cierre_requiere_evidencia_de_todos_los_confirmados) ... ok
+test_no_se_cierra_sin_confirmados_ni_dos_veces (tests.test_cierre.CierreTest.test_no_se_cierra_sin_confirmados_ni_dos_veces) ... ok
+test_confirmaciones_simultaneas_no_exceden_el_cupo (tests.test_cupos.CuposTest.test_confirmaciones_simultaneas_no_exceden_el_cupo) ... ok
+test_no_confirma_mas_alla_del_cupo (tests.test_cupos.CuposTest.test_no_confirma_mas_alla_del_cupo) ... ok
+test_no_se_confirma_dos_veces_la_misma_postulacion (tests.test_cupos.CuposTest.test_no_se_confirma_dos_veces_la_misma_postulacion) ... ok
+test_no_se_duplica_postulacion_activa (tests.test_cupos.CuposTest.test_no_se_duplica_postulacion_activa) ... ok
+test_horario_incompatible_se_advierte_y_se_bloquea_al_confirmar (tests.test_horarios.HorariosTest.test_horario_incompatible_se_advierte_y_se_bloquea_al_confirmar) ... ok
+test_retos_consecutivos_no_chocan (tests.test_horarios.HorariosTest.test_retos_consecutivos_no_chocan) ... ok
+test_validaciones_de_publicacion (tests.test_horarios.HorariosTest.test_validaciones_de_publicacion) ... ok
+test_cancelar_reto_con_5_confirmados_genera_5_avisos_sin_inscribir_a_nadie (tests.test_outbox_resiliencia.OutboxTest.test_cancelar_reto_con_5_confirmados_genera_5_avisos_sin_inscribir_a_nadie) ... ok
+test_confirmar_con_notificador_caido_registra_y_deja_aviso_pendiente (tests.test_outbox_resiliencia.OutboxTest.test_confirmar_con_notificador_caido_registra_y_deja_aviso_pendiente) ... ok
+test_mensaje_enviado_no_se_envia_dos_veces (tests.test_outbox_resiliencia.OutboxTest.test_mensaje_enviado_no_se_envia_dos_veces) ... ok
+test_reintento_exitoso_cuando_el_servicio_vuelve (tests.test_outbox_resiliencia.OutboxTest.test_reintento_exitoso_cuando_el_servicio_vuelve) ... ok
+test_tras_agotar_intentos_queda_fallido_y_visible (tests.test_outbox_resiliencia.OutboxTest.test_tras_agotar_intentos_queda_fallido_y_visible) ... ok
+test_evidencia_solo_de_postulacion_confirmada_y_propia (tests.test_permisos.PermisosTest.test_evidencia_solo_de_postulacion_confirmada_y_propia) ... ok
+test_organizador_no_puede_postularse (tests.test_permisos.PermisosTest.test_organizador_no_puede_postularse) ... ok
+test_otro_organizador_no_puede_operar_el_reto (tests.test_permisos.PermisosTest.test_otro_organizador_no_puede_operar_el_reto) ... ok
+test_voluntario_no_puede_confirmar_ni_cerrar (tests.test_permisos.PermisosTest.test_voluntario_no_puede_confirmar_ni_cerrar) ... ok
+test_no_recomienda_retos_sin_cupo_ni_sin_coincidencia (tests.test_recomendaciones.RecomendacionesTest.test_no_recomienda_retos_sin_cupo_ni_sin_coincidencia) ... ok
+test_recomendacion_advierte_choque_de_horario (tests.test_recomendaciones.RecomendacionesTest.test_recomendacion_advierte_choque_de_horario) ... ok
+test_recomendacion_explica_las_reglas_y_no_inscribe (tests.test_recomendaciones.RecomendacionesTest.test_recomendacion_explica_las_reglas_y_no_inscribe) ... ok
+
+----------------------------------------------------------------------
+Ran 23 tests in 1.333s
+
+OK

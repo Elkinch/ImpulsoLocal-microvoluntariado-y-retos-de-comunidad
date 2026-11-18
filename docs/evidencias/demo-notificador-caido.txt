@@ -1,0 +1,20 @@
+== ESCENARIO 1: confirmar con el servicio de notificaciones APAGADO (RNF-2)
+Luis se postula -> postulado
+Organizador confirma: {'application_id': 1, 'status': 'confirmado', 'aviso': 'pendiente de envío (outbox)'}
+
+--- Outbox tras confirmar (aviso pendiente, confirmación NO se perdió)
+   aviso #1 -> usuario 2 [confirmacion] estado=pendiente intentos=0 error=None
+Worker (notificador caído): {'enviados': 0, 'reintentos': 1, 'fallidos': 0}
+
+--- Outbox tras primer intento (reintento programado)
+   aviso #1 -> usuario 2 [confirmacion] estado=pendiente intentos=1 error=servicio de notificaciones no disponible
+Notificador encendido. Worker: {'enviados': 1, 'reintentos': 0, 'fallidos': 0}
+
+--- Outbox tras reintento exitoso
+   aviso #1 -> usuario 2 [confirmacion] estado=enviado intentos=2 error=None
+
+== ESCENARIO 2: cancelar reto con 5 confirmados y notificador caído (interacción)
+Cancelación: {'challenge_id': 4, 'status': 'cancelado', 'notificaciones_generadas': 5, 'inscripciones_automaticas': 0}
+Mensajes nuevos en outbox: 5 (ninguno inscrito automáticamente)
+Ejemplo de mensaje: {'reto': 'Limpieza de parque', 'alternativas': [{'id': 1, 'titulo': 'Taller de reciclaje'}, {'id': 3, 'titulo': 'Huerto comunitario'}]}
+Panel del reto: {'reto': 'Limpieza de parque', 'estado': 'cancelado', 'cupo': 5, 'confirmados': 0, 'cupos_libres': 5, 'postulados_pendientes': 0, 'evidencias': 0, 'notificaciones': {'pendiente': 10, 'enviado': 0, 'fallido': 0}}

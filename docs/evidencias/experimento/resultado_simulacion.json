@@ -1,0 +1,12 @@
+{
+ "antes": {
+  "T1_explicacion_visible": false,
+  "T2_aclara_no_inscrito": false,
+  "T3_distingue_confirmado_y_aviso": false
+ },
+ "despues": {
+  "T1_explicacion_visible": true,
+  "T2_aclara_no_inscrito": true,
+  "T3_distingue_confirmado_y_aviso": true
+ }
+}

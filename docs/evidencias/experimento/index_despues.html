@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ImpulsoLocal · panel de demostración</title>
+<style>
+:root{--bg:#fff;--fg:#1d2733;--card:#eef2f7;--ac:#1f3a5f}
+@media(prefers-color-scheme:dark){:root{--bg:#14181f;--fg:#e6ebf2;--card:#1f2630;--ac:#7fb0e8}}
+body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg);margin:0;padding:16px;max-width:960px;margin-inline:auto}
+h1{color:var(--ac);font-size:1.4rem} .card{background:var(--card);border-radius:8px;padding:12px;margin:10px 0}
+button{margin:2px;padding:4px 10px;cursor:pointer} table{width:100%;border-collapse:collapse;font-size:.85rem}
+td,th{padding:3px 6px;border-bottom:1px solid #8884;text-align:left} .ok{color:#2a9d8f}.bad{color:#e76f51}
+small{opacity:.75}
+.rec{border-left:4px solid var(--ac)}.warn{color:#e76f51}.note{background:#fff3cd33;border:1px dashed #e9c46a;padding:6px;border-radius:6px;margin:6px 0}
+ul{margin:4px 0 4px 18px;padding:0}.tag{font-size:.75rem;padding:1px 6px;border-radius:10px;background:#8883}
+</style></head><body>
+<h1>ImpulsoLocal · panel de demostración</h1>
+<small>Prototipo con datos ficticios. Contenedor C4: aplicación web (SPA mínima) que llama a la API.</small>
+<div class="card">
+ Servicio de notificaciones (simulado): <b id="nstate"></b>
+ <button onclick="setN(true)">Encender</button><button onclick="setN(false)">Apagar</button>
+ <button onclick="runWorker()">Ejecutar worker</button> <span id="wres"></span><br>
+ Voluntario: <select id="vol" onchange="load()"><option value="2">Luis (2)</option><option value="3">Ana (3)</option><option value="4">Pedro (4)</option></select>
+ · Organizador: Marta (1)
+</div>
+<div class="card rec"><b>Recomendaciones para el voluntario elegido</b><br><small>Se calculan con reglas simples y visibles. Una recomendación NO te inscribe: tú te postulas y el organizador confirma.</small><div id="recs"></div></div>
+<div id="challenges"></div>
+<div class="card"><b>Outbox (avisos)</b><table id="outbox"></table></div>
+<script>
+const ORG=1, $=id=>document.getElementById(id);
+async function api(m,p,u,b){const r=await fetch(p,{method:m,headers:{'Content-Type':'application/json','X-User-Id':u||''},body:b?JSON.stringify(b):undefined});
+ const j=await r.json(); if(!r.ok) alert('Error '+r.status+': '+j.error); return j;}
+async function setN(v){await api('POST','/api/demo/notifier',0,{available:v});load();}
+async function runWorker(){const s=await api('POST','/api/worker/run');$('wres').textContent=JSON.stringify(s);load();}
+async function act(m,p,u){await api(m,p,u);load();}
+async function load(){
+ const n=await api('GET','/api/notifier'); $('nstate').textContent=n.available?'DISPONIBLE':'NO DISPONIBLE'; $('nstate').className=n.available?'ok':'bad';
+ const o=await api('GET','/api/outbox');
+ const rs=await api('GET','/api/recommendations',$('vol').value);
+ $('recs').innerHTML=(Array.isArray(rs)&&rs.length)?rs.map(r=>`<div class="card"><b>${r.title}</b> <span class="tag">puntaje ${r.score}</span><ul>${r.reasons.map(x=>`<li>${x}</li>`).join('')}</ul>`+
+  r.warnings.map(w=>`<div class="warn">⚠ ${w}</div>`).join('')+
+  `<button onclick="act('POST','/api/challenges/${r.challenge_id}/apply',$('vol').value)">Postularme a este reto</button> <small>(queda «postulado» hasta que el organizador confirme)</small></div>`).join(''):'<small>No hay recomendaciones: ningún reto abierto con cupo coincide con tu perfil o ya estás postulado.</small>';
+ const chs=await api('GET','/api/challenges'); let h='';
+ for(const c of chs){
+  const d=await api('GET',`/api/challenges/${c.id}/dashboard`), a=await api('GET',`/api/challenges/${c.id}/applications`);
+  const lbl=x=>{if(x.status=='postulado')return 'POSTULADO · aún NO inscrito: espera la confirmación del organizador';
+   if(x.status=='confirmado'){const m=o.filter(y=>y.challenge_id==c.id&&y.recipient_id==x.user_id&&y.kind=='confirmacion')[0];
+    return 'CONFIRMADO por el organizador · aviso: '+(m?(m.status=='enviado'?'enviado ✔':'pendiente de envío (se reintentará)'):'—');}
+   return x.status;};
+  h+=`<div class="card"><b>#${c.id} ${c.title}</b> · ${c.starts_at} a ${c.ends_at} · estado: <b>${c.status}</b><br>
+  Cupo ${d.cupo} · confirmados ${d.confirmados} · libres ${d.cupos_libres} · pendientes ${d.postulados_pendientes} · evidencias ${d.evidencias} · avisos ${JSON.stringify(d.notificaciones)}<br>
+  <button onclick="act('POST','/api/challenges/${c.id}/apply',$('vol').value)">Postular (voluntario elegido)</button>
+  <button onclick="act('POST','/api/challenges/${c.id}/cancel',${ORG})">Cancelar reto</button>
+  <button onclick="act('POST','/api/challenges/${c.id}/close',${ORG})">Validar cierre</button><br>`+
+  a.map(x=>`${x.name}: <b>${lbl(x)}</b> `+(x.status=='postulado'?`<button onclick="act('POST','/api/applications/${x.id}/confirm',${ORG})">Confirmar</button>`:'')+
+  (x.status=='confirmado'?`<button onclick="evid(${x.id},${x.user_id})">Entregar evidencia</button>`:'')+'<br>').join('')+'</div>';}
+ $('challenges').innerHTML=h;
+ $('outbox').innerHTML='<tr><th>#</th><th>Para</th><th>Tipo</th><th>Estado</th><th>Intentos</th><th>Último error</th></tr>'+
+  o.map(x=>`<tr><td>${x.id}</td><td>${x.recipient_id}</td><td>${x.kind}</td><td class="${x.status=='enviado'?'ok':'bad'}">${x.status}</td><td>${x.attempts}</td><td>${x.last_error||''}</td></tr>`).join('');
+}
+async function evid(aid,uid){await api('POST',`/api/applications/${aid}/evidence`,uid,{filename:'foto.txt',content:'evidencia simulada'});load();}
+load();
+</script></body></html>

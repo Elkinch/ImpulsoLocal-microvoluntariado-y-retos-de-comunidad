@@ -29,8 +29,9 @@ CREATE TABLE IF NOT EXISTS applications(
   challenge_id INTEGER NOT NULL REFERENCES challenges(id),
   user_id INTEGER NOT NULL REFERENCES users(id),
   status TEXT NOT NULL DEFAULT 'postulado'
-    CHECK(status IN ('postulado','confirmado','cancelada_por_reto')),
-  created_at TEXT NOT NULL
+    CHECK(status IN ('postulado','confirmado','en_espera','retirada','cancelada_por_reto')),
+  created_at TEXT NOT NULL,
+  waitlisted_at TEXT
 );
 CREATE TABLE IF NOT EXISTS evidences(
   id INTEGER PRIMARY KEY AUTOINCREMENT,

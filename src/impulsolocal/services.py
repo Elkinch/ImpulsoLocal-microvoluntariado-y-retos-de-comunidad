@@ -161,7 +161,7 @@ class ImpulsoLocal:
             for ch in conn.execute("SELECT * FROM challenges WHERE status='abierto'").fetchall():
                 active = conn.execute(
                     """SELECT 1 FROM applications WHERE challenge_id=? AND user_id=?
-                       AND status IN ('postulado','confirmado')""", (ch["id"], user_id)).fetchone()
+                       AND status IN ('postulado','confirmado','en_espera')""", (ch["id"], user_id)).fetchone()
                 free = ch["capacity"] - self._confirmed_count(conn, ch["id"])
                 if active or free <= 0:
                     continue
@@ -198,7 +198,7 @@ class ImpulsoLocal:
                 raise Conflict("el reto no está abierto")
             dup = conn.execute(
                 """SELECT 1 FROM applications WHERE challenge_id=? AND user_id=?
-                   AND status IN ('postulado','confirmado')""", (challenge_id, user_id)).fetchone()
+                   AND status IN ('postulado','confirmado','en_espera')""", (challenge_id, user_id)).fetchone()
             if dup:
                 raise Conflict("ya existe una postulación activa")
             warnings = [f"Horario incompatible con '{t}', que ya tienes confirmado"
@@ -223,7 +223,14 @@ class ImpulsoLocal:
                 if app["status"] != "postulado":
                     raise Conflict("la postulación no está pendiente")
                 if self._confirmed_count(conn, ch["id"]) >= ch["capacity"]:
-                    raise Conflict("cupo lleno")
+                    # RC-1: cupo lleno ya no es error; la postulación pasa a lista de espera
+                    conn.execute(
+                        "UPDATE applications SET status='en_espera', waitlisted_at=? WHERE id=?",
+                        (utcnow_iso(), application_id))
+                    self._enqueue(conn, ch["id"], app["user_id"], "lista_espera",
+                                  {"reto": ch["title"]})
+                    return {"application_id": application_id, "status": "en_espera",
+                            "aviso": "pendiente de envío (outbox)"}
                 clashes = self._clashes(conn, app["user_id"], ch)
                 if clashes:
                     raise Conflict("horario incompatible con: " + ", ".join(clashes))
@@ -233,6 +240,45 @@ class ImpulsoLocal:
                               {"reto": ch["title"], "inicio": ch["starts_at"]})
         return {"application_id": application_id, "status": "confirmado",
                 "aviso": "pendiente de envío (outbox)"}
+
+    def _promote_waitlist(self, conn, challenge_id):
+        """RC-1: mientras haya cupo libre, confirma a la postulación en espera más antigua
+        cuyo horario no choque, y encola su aviso (misma transacción, RNF-1 y RNF-2)."""
+        ch = self._challenge(conn, challenge_id)
+        promoted = []
+        while self._confirmed_count(conn, challenge_id) < ch["capacity"]:
+            waiting = conn.execute(
+                """SELECT * FROM applications WHERE challenge_id=? AND status='en_espera'
+                   ORDER BY waitlisted_at, id""", (challenge_id,)).fetchall()
+            nxt = next((w for w in waiting if not self._clashes(conn, w["user_id"], ch)), None)
+            if not nxt:
+                break
+            conn.execute("UPDATE applications SET status='confirmado' WHERE id=?", (nxt["id"],))
+            self._enqueue(conn, challenge_id, nxt["user_id"], "promocion",
+                          {"reto": ch["title"], "inicio": ch["starts_at"]})
+            promoted.append(nxt["id"])
+        return promoted
+
+    def withdraw(self, user_id, application_id):
+        """RC-1: el voluntario se retira; si liberó un cupo, se promueve la lista de espera."""
+        with self.db() as conn:
+            with transaction(conn):
+                app = conn.execute("SELECT * FROM applications WHERE id=?",
+                                   (application_id,)).fetchone()
+                if not app:
+                    raise NotFound("postulación inexistente")
+                if app["user_id"] != user_id:
+                    raise PermissionDenied("solo el voluntario puede retirar su postulación")
+                ch = self._challenge(conn, app["challenge_id"])
+                if ch["status"] != "abierto":
+                    raise Conflict("el reto no está abierto")
+                if app["status"] not in ("postulado", "confirmado", "en_espera"):
+                    raise Conflict("la postulación no se puede retirar")
+                conn.execute("UPDATE applications SET status='retirada' WHERE id=?",
+                             (application_id,))
+                promoted = self._promote_waitlist(conn, ch["id"])
+        return {"application_id": application_id, "status": "retirada",
+                "promovidas": promoted}
 
     # ------------------------------------------------------------ cancelación, evidencias, cierre
     def cancel_challenge(self, organizer_id, challenge_id):
@@ -246,7 +292,8 @@ class ImpulsoLocal:
                 conn.execute("UPDATE challenges SET status='cancelado' WHERE id=?", (challenge_id,))
                 affected = conn.execute(
                     """SELECT a.id, a.user_id FROM applications a WHERE a.challenge_id=?
-                       AND a.status IN ('postulado','confirmado')""", (challenge_id,)).fetchall()
+                       AND a.status IN ('postulado','confirmado','en_espera')""",
+                    (challenge_id,)).fetchall()
                 for a in affected:
                     conn.execute("UPDATE applications SET status='cancelada_por_reto' WHERE id=?",
                                  (a["id"],))
@@ -317,6 +364,9 @@ class ImpulsoLocal:
             pending = conn.execute(
                 "SELECT COUNT(*) FROM applications WHERE challenge_id=? AND status='postulado'",
                 (challenge_id,)).fetchone()[0]
+            waiting = conn.execute(
+                "SELECT COUNT(*) FROM applications WHERE challenge_id=? AND status='en_espera'",
+                (challenge_id,)).fetchone()[0]
             ev = conn.execute(
                 """SELECT COUNT(*) FROM evidences e JOIN applications a ON a.id=e.application_id
                    WHERE a.challenge_id=?""", (challenge_id,)).fetchone()[0]
@@ -327,7 +377,7 @@ class ImpulsoLocal:
                 notif[r["status"]] = r["n"]
             return {"reto": ch["title"], "estado": ch["status"], "cupo": ch["capacity"],
                     "confirmados": confirmed, "cupos_libres": ch["capacity"] - confirmed,
-                    "postulados_pendientes": pending, "evidencias": ev, "notificaciones": notif}
+                    "postulados_pendientes": pending, "en_espera": waiting, "evidencias": ev, "notificaciones": notif}
 
     def outbox_list(self, status=None):
         with self.db() as conn:

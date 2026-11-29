@@ -76,11 +76,13 @@ def make_server(svc, notifier, host="127.0.0.1", port=8000):
                     fn = {"apply": svc.apply, "cancel": svc.cancel_challenge,
                           "close": svc.validate_closing}[action]
                     return self._send(200, fn(self._uid(), cid))
-                m = re.match(r"^/api/applications/(\d+)/(confirm|evidence)$", p)
+                m = re.match(r"^/api/applications/(\d+)/(confirm|evidence|withdraw)$", p)
                 if method == "POST" and m:
                     aid = int(m.group(1))
                     if m.group(2) == "confirm":
                         return self._send(200, svc.confirm(self._uid(), aid))
+                    if m.group(2) == "withdraw":
+                        return self._send(200, svc.withdraw(self._uid(), aid))
                     b = self._body()
                     return self._send(201, svc.submit_evidence(
                         self._uid(), aid, b.get("filename", ""), b.get("content", "")))

@@ -11,8 +11,8 @@ class CuposTest(BaseCase):
         ch = self.challenge(cap=1)
         a1, a2 = self.postulate(self.vol("A"), ch), self.postulate(self.vol("B"), ch)
         self.svc.confirm(self.org, a1)
-        with self.assertRaisesRegex(Conflict, "cupo lleno"):
-            self.svc.confirm(self.org, a2)
+        # RC-1: con cupo lleno ya no hay error; la postulación queda en lista de espera
+        self.assertEqual(self.svc.confirm(self.org, a2)["status"], "en_espera")
         self.assertEqual(self.svc.dashboard(ch)["confirmados"], 1)
 
     def test_confirmaciones_simultaneas_no_exceden_el_cupo(self):
@@ -22,8 +22,7 @@ class CuposTest(BaseCase):
 
         def run(a):
             try:
-                self.svc.confirm(self.org, a)
-                r = "ok"
+                r = "ok" if self.svc.confirm(self.org, a)["status"] == "confirmado" else "espera"
             except Conflict:
                 r = "conflicto"
             with lock:
@@ -33,7 +32,7 @@ class CuposTest(BaseCase):
         [t.start() for t in threads]
         [t.join() for t in threads]
         self.assertEqual(results.count("ok"), 3)
-        self.assertEqual(results.count("conflicto"), 7)
+        self.assertEqual(results.count("espera"), 7)
         self.assertEqual(self.svc.dashboard(ch)["confirmados"], 3)
 
     def test_no_se_confirma_dos_veces_la_misma_postulacion(self):
